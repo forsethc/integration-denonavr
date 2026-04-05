@@ -1,0 +1,49 @@
+# Requires docker-compose 1.17+ or `docker compose` v2.
+# Legacy `docker-compose` without a `version` key uses obsolete file format v1 and
+# will reject `services` / top-level `volumes`.
+
+version: "3.3"
+
+services:
+  integration-denonavr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: integration-denonavr:local
+    container_name: integration-denonavr
+    restart: unless-stopped
+    ports:
+      - "8092:8092"
+    volumes:
+      - denonavr-config:/config
+    environment:
+      UC_LOG_LEVEL: INFO
+      # UC_INTEGRATION_HTTP_PORT: "8092"
+      # UC_DRIVER_JSON: driver.external-dev.json
+    # Same stack: register driver_url ws://integration-denonavr:8092
+
+  core-simulator:
+    image: unfoldedcircle/core-simulator:0.70.6-bt
+    container_name: core-simulator
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+      - "8443:8443"
+    environment:
+      UC_TOKEN_PATH: /tmp/ui-env/ws-token
+      RUST_LOG: "debug,remote_core::api::websocket=debug"
+      UC_API_MSG_TRACING: all
+      UC_MODEL: UCR3
+    volumes:
+      - simulator-data:/data
+      - ./ui-env:/tmp/ui-env
+      #- ./upload:/data/upload
+      # Named volume avoids "Permission denied" creating /data/upload/tmp when ./upload is root-owned or mode 755.
+      # To bind-mount a host dir instead: mkdir -p upload && chmod a+rwx upload
+      - simulator-upload:/data/upload
+    # network_mode: host   # Linux only; drop ports if enabled
+
+volumes:
+  denonavr-config:
+  simulator-data:
+  simulator-upload:
